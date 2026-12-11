@@ -1,71 +1,80 @@
 """
-All experiment settings live here, so any value can be changed in one place.
+All settings in one place.
 
-[PAPER] = value taken from Glenn et al. (2023), Section 3.8 and Table 7.
-[OURS]  = changed for the new dataset; the reason is written next to it.
+PAPER_CFG    = Glenn et al. (2023), Sec. 3.8 + Table 7 (single-layer BiLSTM).
+BASELINE_CFG = one LSTM layer, same split / preprocessing / embeddings.
+IMPROVED_CFG = our modified model for the bonus (chosen on the VALIDATION set only).
 """
 import os
 
 # ---------------- Paths ----------------
 ROOT_DIR = os.path.dirname(os.path.abspath(__file__))
-DATA_DIR = os.path.join(ROOT_DIR, "data")
-RAW_DIR = os.path.join(DATA_DIR, "raw")              # CSV files of the dataset
-EMBEDDINGS_DIR = os.path.join(DATA_DIR, "embeddings")
-RESULTS_DIR = os.path.join(ROOT_DIR, "results")      # curves, confusion matrices, metrics
+EMBEDDINGS_DIR = os.path.join(ROOT_DIR, "data", "embeddings")
+RESULTS_DIR = os.path.join(ROOT_DIR, "results")
 MODELS_DIR = os.path.join(ROOT_DIR, "saved_models")
-
-# ---------------- Reproducibility ----------------
-SEED = 42
 
 # ---------------- Dataset ----------------
 HF_DATASET_NAME = "dair-ai/emotion"
-HF_DATASET_CONFIG = "split"          # official split: 16,000 train / 2,000 val / 2,000 test
-CLASS_NAMES = ["sadness", "joy", "love", "anger", "fear", "surprise"]  # label ids 0..5
-NUM_CLASSES = len(CLASS_NAMES)       # [OURS] 6 classes (paper: 5)
+HF_DATASET_CONFIG = "split"        # official split: 16,000 train / 2,000 val / 2,000 test
 
-# ---------------- Text preprocessing ----------------
-REMOVE_STOPWORDS = True   # [PAPER] NLTK stop words (paper: Indonesian list, ours: English list)
-MAX_VOCAB = 20000         # [PAPER] embedding has 2,000,000 params = 20,000 words x 100 dims
-MAX_LEN = None            # [PAPER] pad to the longest tweet in the training set (None = compute it)
+# ---------------- Seeds ----------------
+SEED = 42
+SEEDS = [42, 43, 44]               # final comparison and bonus: every model is run 3 times
 
-# ---------------- Word embeddings ----------------
-# [OURS] The paper used Saputri et al.'s 100-d Indonesian FastText vectors.
-# For English we use Facebook's official FastText vectors, which only come in 300-d.
-FASTTEXT_URL = "https://dl.fbaipublicfiles.com/fasttext/vectors-english/wiki-news-300d-1M.vec.zip"
-FASTTEXT_FILE = os.path.join(EMBEDDINGS_DIR, "wiki-news-300d-1M.vec")
-EMBEDDING_DIM = 300           # [OURS] paper: 100
-EMBEDDING_TRAINABLE = True    # [PAPER] embeddings are fine-tuned during training
+# ---------------- FastText (English, 300-d) ----------------
+# The paper used 100-d Indonesian FastText vectors; English FastText is only published in 300-d.
+FASTTEXT_URL = "https://dl.fbaipublicfiles.com/fasttext/vectors-english/wiki-news-300d-1M-subword.vec.zip"
+FASTTEXT_FILE = os.path.join(EMBEDDINGS_DIR, "wiki-news-300d-1M-subword.vec")
+EMB_DIM = 300
 
-# ---------------- Paper model (single-layer BiLSTM, Table 7) ----------------
-SPATIAL_DROPOUT = 0.2         # [PAPER]
-LSTM_UNITS = 512              # [PAPER] per direction -> output size 1024
-LSTM_DROPOUT = 0.2            # [PAPER] dropout on the LSTM inputs
-LSTM_RECURRENT_DROPOUT = 0.2  # [PAPER] NOTE: makes training slower (no cuDNN kernel).
-                              # If one run takes more than ~2 hours, set to 0.0 and say why in the report.
-FC1_UNITS = 512               # [PAPER]
-FC2_UNITS = 256               # [PAPER]
-FC_DROPOUT = 0.5              # [PAPER] after each FC layer
+# ---------------- Model configurations ----------------
+PAPER_CFG = dict(
+    arch="bilstm",
+    remove_stop=True,        # paper: NLTK stop-word removal
+    units=512,               # LSTM units per direction
+    rec_dropout=0.2,         # NOTE: disables the fast cuDNN kernel -> slow (~15 min per run on a T4)
+    lstm_dropout=0.2,
+    spatial_dropout=0.2,
+    dense_dropout=0.5,
+    pooling="max",           # GlobalMaxPooling1D
+    lr=1e-3,                 # RMSprop, rho = 0.9
+    batch=64,
+    epochs=20,
+    lr_schedule=False,
+    early_stopping=False,
+)
 
-# ---------------- Training (paper model) ----------------
-LEARNING_RATE = 0.001         # [PAPER] RMSprop default
-RMSPROP_RHO = 0.9             # [PAPER] RMSprop default decay
-LOSS = "categorical_crossentropy"  # [PAPER]
-BATCH_SIZE = 64               # [PAPER] best value in Table 6
-EPOCHS = 20                   # [PAPER]
-MONITOR = "val_accuracy"      # [PAPER] keep the epoch with the highest validation accuracy
+BASELINE_CFG = dict(
+    arch="baseline",         # Embedding -> LSTM -> softmax
+    remove_stop=True,
+    units=64,
+    lr=1e-3,
+    batch=64,
+    epochs=20,
+    lr_schedule=False,
+    early_stopping=False,
+)
 
-# ---------------- Baseline (one LSTM layer, from the course) ----------------
-BASELINE_EMBEDDING_DIM = 100
-BASELINE_LSTM_UNITS = 128
-BASELINE_LEARNING_RATE = 0.001
-BASELINE_BATCH_SIZE = 64
-BASELINE_EPOCHS = 20
-
-# ---------------- Paper results (for the comparison table) ----------------
-# Mean validation accuracy over 10-fold CV (Table 5) and the classification report (Table 8).
-PAPER_RESULTS = {
-    "accuracy": 0.7083,
-    "weighted_precision": 0.76,
-    "weighted_recall": 0.75,
-    "weighted_f1": 0.75,
+# Changes w.r.t. the paper, selected on the validation set (see src/ablation.py)
+IMPROVED_CFG = {
+    **PAPER_CFG,
+    "remove_stop": False,    # keep words like "not" / "no"
+    "units": 384,
+    "rec_dropout": 0.0,      # cuDNN kernel -> much faster training
+    "pooling": "maxavg",     # concat(global max pooling, global average pooling)
+    "lr_schedule": True,     # ReduceLROnPlateau on val_loss
+    "early_stopping": True,  # patience 4 on val_accuracy
+    "dense_dropout": 0.4,
 }
+
+CONFIGS = {"paper": PAPER_CFG, "baseline": BASELINE_CFG, "improved": IMPROVED_CFG}
+
+# ---------------- Numbers reported by the paper ----------------
+# TODO (team): check in Table 8 whether the paper's 76/75/75 are weighted or macro averages
+# and name the column correctly in the report.
+PAPER_ROWS = [
+    {"model": "PAPER: Saputri LR + FastText (Indonesian)", "accuracy %": 62.49},
+    {"model": "PAPER: Saputri LR + dense features (Indonesian)", "accuracy %": 69.73},
+    {"model": "PAPER: BiLSTM + FastText, tuned (Indonesian, 10-fold CV val acc)",
+     "accuracy %": 70.83, "precision %": 76, "recall %": 75, "F1 %": 75},
+]
