@@ -49,14 +49,19 @@ All other layers and hyperparameters are the same as Table 7 and Section 3.8 of 
 ## Project structure
 
 ```
-config.py            all settings (paths, hyperparameters, seed)
-requirements.txt
-src/data.py          download, cleaning, tokenization, FastText matrix
-src/models.py        paper BiLSTM + baseline LSTM
-src/train.py         training (train + validation only)
-src/evaluate.py      test-set evaluation (run once at the end)
-src/compare.py       final comparison table
-results/             curves, confusion matrices, metrics
+config.py               all settings (paths, hyperparameters, seed)
+requirements.txt        
+src/preprocessing.py    cleaning data
+src/data_Loading.py     download data
+src/dataset_analysis    analaze data
+src/text_processing.py  tokenization
+src/embedding.py        FastText matrix
+src/model.py            paper BiLSTM 
+baseline.py             baseline LSTM
+src/train.py            training (train + validation only)
+src/evaluate.py         test-set evaluation (run once at the end)
+src/demo.py             demo app
+results/                curves, confusion matrices, metrics
 ```
 
 ## How to run (Google Colab with GPU)
