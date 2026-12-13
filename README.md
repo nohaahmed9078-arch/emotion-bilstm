@@ -80,7 +80,7 @@ All commands must be run from the project root. The seed is set in `config.py` (
 
 | Metric | Paper | Our BiLSTM | Baseline |
 |---|---|---|---|
-| Accuracy | 0.7083 | | |
-| Weighted F1 | 0.75 | | |
+| Accuracy | 0.7083 |0.9255 |0.9145 |
+| Macro F1 | 0.75 | 0.8842|0.8696 |
 
 Fill in from `results/comparison_table.md`. Curves and confusion matrices are in `results/`.
