@@ -20,7 +20,6 @@ def pad_pre(seqs, maxlen):
             X[i, -len(s):] = s
     return X
 
-
 def make_sequences(splits, remove_stop=True):
     tok = {k: [clean(t, remove_stop) for t in df.text] for k, df in splits.items()}
     word_index = build_vocab(tok["train"])     
