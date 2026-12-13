@@ -21,7 +21,6 @@ def load_fasttext(splits, path=VEC_PATH):
                 vecs[word] = np.asarray(rest.split(), dtype="float32")
     return vecs
 
-
 def build_embedding_matrix(word_index, ft_vecs, emb_dim=EMB_DIM):
     emb = np.zeros((len(word_index) + 1, emb_dim), dtype="float32")  
     hit = 0
