@@ -11,7 +11,6 @@ def download_fasttext():
 
 
 def load_fasttext(splits, path=VEC_PATH):
-    # the file has 1M words, we only keep the ones that appear in our tweets
     needed = set(t for df in splits.values() for text in df.text for t in clean(text, False))
     vecs = {}
     with open(path, encoding="utf-8", newline="\n", errors="ignore") as f:
@@ -24,7 +23,7 @@ def load_fasttext(splits, path=VEC_PATH):
 
 
 def build_embedding_matrix(word_index, ft_vecs, emb_dim=EMB_DIM):
-    emb = np.zeros((len(word_index) + 1, emb_dim), dtype="float32")   # unknown words stay zero
+    emb = np.zeros((len(word_index) + 1, emb_dim), dtype="float32")  
     hit = 0
     for w, i in word_index.items():
         v = ft_vecs.get(w)
